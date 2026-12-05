@@ -1,28 +1,25 @@
-#!/usr/bin/env python3
-"""Copy the front-page image to the output directory.
-
-Standard library only. Writes /output/entry.png (or the directory named
-by MAKEFUN_OUTPUT_DIR) as a byte-for-byte copy of entry.png shipped next
-to this file, so repeated runs produce identical bytes.
-"""
-import os
-import shutil
-
-HERE = os.path.dirname(os.path.abspath(__file__))
+"""Ship the rendered front page to the grader's output folder."""
+# Reads entry.png from beside this script and writes it, byte for byte, to
+# the directory MAKEFUN_OUTPUT_DIR names (default /output). The copy is
+# verified with a SHA-256 digest so the two grader runs must agree.
+from hashlib import sha256
+from os import environ, makedirs
+from pathlib import Path
 
 
-def main():
-    source = os.path.join(HERE, "entry.png")
-    if not os.path.isfile(source):
-        raise FileNotFoundError("entry.png is missing next to main.py")
-    target_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(target_dir, exist_ok=True)
-    target = os.path.join(target_dir, "entry.png")
-    shutil.copyfile(source, target)
-    with open(source, "rb") as first, open(target, "rb") as second:
-        if first.read() != second.read():
-            raise RuntimeError("the copied entry.png differs from the source")
+def place_page() -> Path:
+    here = Path(__file__).resolve().parent
+    picture = here / "entry.png"
+    if not picture.exists():
+        raise FileNotFoundError(f"missing {picture}")
+    out_dir = Path(environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    makedirs(out_dir, exist_ok=True)
+    target = out_dir / "entry.png"
+    data = picture.read_bytes()
+    target.write_bytes(data)
+    if sha256(target.read_bytes()).hexdigest() != sha256(data).hexdigest():
+        raise RuntimeError("output bytes differ from entry.png")
+    return target
 
 
-if __name__ == "__main__":
-    main()
+place_page()
